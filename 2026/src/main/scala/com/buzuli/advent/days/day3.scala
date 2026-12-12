@@ -78,11 +78,19 @@ object day3 extends AdventDay(3) {
   }
 
   case class Square(a: Point, b: Point) {
-    val c: Point = Point(b.x - (b.y - a.y), b.y + (b.x - a.x))
-    val d: Point = Point(c.x - (b.x - a.x), c.y - (b.y - a.y))
+    private val xDelt: Int = b.x - a.x
+    private val yDelt: Int = b.y - a.y
+    val c: Point = Point(b.x - yDelt, b.y + xDelt)
+    val d: Point = Point(a.x - yDelt, a.y + xDelt)
   }
 
   def solution2: Long = {
+    // 1. Describe a square having the maximum width and height permitted by the
+    //    point to the upper left.
+    // 2. Filter to all points fitting within that square.
+    // 3. For each point, calculate the other points that will complete the square.
+    // 4. Determine if the remaining two points are in the all-points set.
+
     val populatedRows = lines
       .zipWithIndex
       .map({ case (line, y) =>
@@ -101,23 +109,54 @@ object day3 extends AdventDay(3) {
     val allPoints = populatedRows.flatten.toSet
     val xMax: Int = allPoints.map(_.x).max
     val yMax: Int = allPoints.map(_.y).max
-    implicit val grid = Grid(xMax, yMax)
 
-    def countSquares(point: Point, priorCandidates: Set[Point]): Long = {
-      //val candidates = priorCandidates.filter()
-      0L
+
+    // While the ideal solution computes everything within a quarter circle
+    // starting with this point at the upper left, we will just use a square
+    // instead, as it is nearly as efficient
+    //
+    // o _ _ _    o _ _ _
+    // |     /    |       |
+    // |   /      |       |
+    // | /        | _ _ _ |
+    def sweepFilter(origin: Point, candidates: Set[Point]): Set[Point] = {
+      candidates
+        .filter({ candidate =>
+          if (candidate.y < origin.y) {
+            false
+          } else if (candidate.x <= origin.x) {
+            false
+          } else {
+            true
+          }
+        })
+    }
+
+    def validateSquare(origin: Point)(candidate: Point): Boolean = {
+      val square = Square(origin, candidate)
+      val isValid = allPoints.contains(square.c) && allPoints.contains(square.d)
+      if (isValid) {
+        val s = square
+        //println(s"Valid Candidate Square: (${s.a.x},${s.a.y}) (${s.b.x},${s.b.y})")
+        //println(s"                        (${s.d.x},${s.d.y}) (${s.c.x},${s.c.y})")
+      }
+      isValid
+    }
+
+    def countSquares(row: Seq[Point], priorCandidates: Set[Point]): Long = {
+      row match {
+        case Nil => 0L
+        case origin :: rest => {
+          val candidates = sweepFilter(origin, priorCandidates)
+          val count = candidates.toSeq.count(validateSquare(origin))
+          //println(s"(${origin.x},${origin.y}) => $count")
+          count + countSquares(rest, candidates)
+        }
+      }
     }
 
     populatedRows
-      .map({ row =>
-
-      })
-
-    // 1. Describe a square having the maximum width and height permitted by the
-    //    point to the upper left.
-    // 2. Filter to all points fitting within that square.
-    // 3. For each point, calculate the other points that will complete the square.
-    // 4. Determine if the remaining two points are in the all-points set.
-    lines.length
+      .map(countSquares(_, allPoints))
+      .sum
   }
 }
